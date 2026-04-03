@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import fireIcon from "./assets/Fire-Icon.png";
 
 const SUBJECTS = [
   "Album cover", "Event poster", "404 error page", "App login screen",
@@ -48,6 +49,24 @@ const COLORS = [
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const STORAGE_KEY = "reps-gym-entries";
+const STREAK_KEY = "reps-streak";
+
+const FlameIcon = () => (
+  <img src={fireIcon} alt="" style={{ width: 24, height: 24, objectFit: "contain" }} />
+);
+
+const StreakBadge = ({ count, C }) => (
+  <div style={{ display: "flex", alignItems: "stretch", border: `3px solid ${C.black}`, boxShadow: "5px 5px 0 rgba(26,26,26,0.2)", flexShrink: 0 }}>
+    <div style={{ background: C.red, padding: "6px 10px 6px 8px", display: "flex", alignItems: "center", gap: 5, borderRight: `3px solid ${C.black}` }}>
+      <FlameIcon />
+      <span style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 38, color: "#fff", lineHeight: 1 }}>{count}</span>
+    </div>
+    <div style={{ background: C.black, padding: "6px 12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 1 }}>
+      <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 13, color: C.red, letterSpacing: 3, lineHeight: 1 }}>DAY</div>
+      <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 13, color: "rgba(240,235,224,0.3)", letterSpacing: 3, lineHeight: 1 }}>STREAK</div>
+    </div>
+  </div>
+);
 
 const LockIcon = ({ locked, onDark }) => {
   const color = locked
@@ -113,6 +132,12 @@ const [uploading, setUploading] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [rollCount, setRollCount] = useState(0);
   const [rolling, setRolling] = useState(false);
+  const [streak, setStreak] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STREAK_KEY);
+      return saved ? JSON.parse(saved) : { count: 0, lastDate: null };
+    } catch { return { count: 0, lastDate: null }; }
+  });
   const fileRef = useRef(null);
 
   const C = {
@@ -123,6 +148,26 @@ const [uploading, setUploading] = useState(false);
   const saveEntries = useCallback((e) => {
     setEntries(e);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(e)); } catch { /* ignore */ }
+  }, []);
+
+  const updateStreak = useCallback(() => {
+    const today = new Date().toDateString();
+    const yesterday = new Date(Date.now() - 86400000).toDateString();
+    setStreak(prev => {
+      let count;
+      if (prev.lastDate === today) {
+        count = prev.count;
+      } else if (prev.lastDate === yesterday) {
+        count = prev.count + 1;
+      } else if (prev.lastDate === null) {
+        count = 1;
+      } else {
+        count = 0;
+      }
+      const next = { count, lastDate: today };
+      try { localStorage.setItem(STREAK_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   }, []);
 
   const generate = () => {
@@ -163,6 +208,7 @@ const [uploading, setUploading] = useState(false);
           date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
         };
         saveEntries([entry, ...entries]);
+        updateStreak();
         setUploading(false);
         setView("gallery");
       };
@@ -275,15 +321,15 @@ const [uploading, setUploading] = useState(false);
         }
 
         .gallery-grid {
-          display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+          display: grid; grid-template-columns: repeat(1, 1fr); gap: 10px;
         }
 
-        @media (min-width: 640px) {
-          .gallery-grid { grid-template-columns: repeat(3, 1fr); }
+        @media (min-width: 480px) {
+          .gallery-grid { grid-template-columns: repeat(2, 1fr); }
         }
 
         @media (min-width: 900px) {
-          .gallery-grid { grid-template-columns: repeat(4, 1fr); }
+          .gallery-grid { grid-template-columns: repeat(3, 1fr); }
         }
 
         @media (min-width: 640px) {
@@ -303,10 +349,11 @@ const [uploading, setUploading] = useState(false);
         {/* HEADER */}
         <div style={{ maxWidth: 480, margin: "0 auto" }}>
         <div style={{ padding: "16px 0 0" }}>
-          <div style={{ marginBottom: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 4 }}>
             <div style={{ fontFamily: "'Archivo Black', sans-serif", fontSize: 44, color: C.black, lineHeight: 0.85, letterSpacing: -2 }}>
               REPS
             </div>
+            <StreakBadge count={streak.count} C={C} />
           </div>
           <div style={{ height: 4, background: C.black, marginBottom: 4 }} />
           <div style={{ height: 1, background: C.black, marginBottom: 14 }} />
@@ -329,7 +376,7 @@ const [uploading, setUploading] = useState(false);
             <div className="ghost-text">R<br/>E<br/>P<br/>S</div>
 
             {/* SUBJECT */}
-            <div className="card-base" style={{ background: C.card, transform: "rotate(-0.5deg)" }}>
+            <div className="card-base fade-up" style={{ background: C.card, transform: "rotate(-0.5deg)", animationDelay: "0.05s" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 11, fontWeight: 500, letterSpacing: 3, color: C.red, marginBottom: 4 }}>SUBJECT</div>
@@ -347,7 +394,7 @@ const [uploading, setUploading] = useState(false);
             </div>
 
             {/* STYLE */}
-            <div className="card-base" style={{ background: C.red, transform: "rotate(0.6deg)" }}>
+            <div className="card-base fade-up" style={{ background: C.red, transform: "rotate(0.6deg)", animationDelay: "0.15s" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 11, fontWeight: 500, letterSpacing: 3, color: C.black, opacity: 0.4, marginBottom: 4 }}>STYLE</div>
@@ -365,8 +412,8 @@ const [uploading, setUploading] = useState(false);
             </div>
 
             {/* COLOR */}
-            <div className="card-base" style={{
-              background: color.bg, transform: "rotate(-0.3deg)", marginBottom: 22,
+            <div className="card-base fade-up" style={{
+              background: color.bg, transform: "rotate(-0.3deg)", marginBottom: 22, animationDelay: "0.25s",
               transition: "background 0.35s ease, transform 0.15s ease, box-shadow 0.15s ease",
             }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -386,7 +433,7 @@ const [uploading, setUploading] = useState(false);
             </div>
 
             {/* UPLOAD (primary) */}
-            <button className="upload-btn" onClick={handleUpload}
+            <button className="upload-btn fade-up" style={{ animationDelay: "0.35s" }} onClick={handleUpload}
               disabled={!subject || !style || uploading}>
               <span style={{ color: C.bg, fontSize: 16, letterSpacing: 6 }}>
                 {uploading ? "PROCESSING..." : "\u2191 UPLOAD DESIGN"}
@@ -394,17 +441,17 @@ const [uploading, setUploading] = useState(false);
             </button>
 
             {/* REROLL (secondary, smaller) */}
-            <button className="reroll-btn" onClick={generate}>
+            <button className="reroll-btn fade-up" style={{ animationDelay: "0.42s" }} onClick={generate}>
               <span style={{ fontSize: 12, fontWeight: 500, letterSpacing: 3, color: C.black }}>
                 REROLL &#8635;
               </span>
             </button>
 
             {/* LOCK HINT */}
-            <div style={{
+            <div className="fade-up" style={{
               marginTop: 16, textAlign: "center", fontFamily: "'DM Mono', monospace",
               fontSize: 11, color: "rgba(26,26,26,0.2)", letterSpacing: 1, lineHeight: 1.6,
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 16,
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 16, animationDelay: "0.5s",
             }}>
               <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(26,26,26,0.25)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
